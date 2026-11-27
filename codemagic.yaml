@@ -5,8 +5,6 @@ workflows:
     environment:
       flutter: stable
     scripts:
-      - name: Revisar que archivos hay
-        script: ls -la
       - name: Obtener dependencias
         script: flutter pub get
       - name: Compilar APK
