@@ -5,6 +5,8 @@ workflows:
     environment:
       flutter: stable
     scripts:
+      - name: Generar carpetas de Android e iOS faltantes
+        script: flutter create .
       - name: Obtener dependencias
         script: flutter pub get
       - name: Compilar APK
