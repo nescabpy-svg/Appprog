@@ -2,19 +2,22 @@ name: progresiva_gps
 description: Prototipo Flutter para calcular progresivas por proyeccion sobre ejes GPX.
 publish_to: 'none'
 version: 0.1.0+1
+
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.3.0 <4.0.0'
+
 dependencies:
-  dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  file_picker: ^13.4.0
-  geolocator: ^14.0.0
-  shared_preferences: ^2.5.0
+  file_picker: ^8.1.2
+  geolocator: ^13.0.1
+  shared_preferences: ^2.3.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+
 flutter:
   uses-material-design: true
