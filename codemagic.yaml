@@ -1,14 +1,15 @@
 workflows:
   android-personal:
-    name: Compilar APK para uso personal
-    working_directory: nombre-de-tu-carpeta  # <-- Añade esta línea
+    name: Compilar APK
     max_build_duration: 60
     environment:
       flutter: stable
     scripts:
-      - name: Obtener dependencias del proyecto
+      - name: Revisar que archivos hay
+        script: ls -la
+      - name: Obtener dependencias
         script: flutter pub get
-      - name: Compilar APK de Android
+      - name: Compilar APK
         script: flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/app-release.apk
