@@ -8,9 +8,7 @@ workflows:
       - name: Generar carpetas de Android e iOS
         script: flutter create .
       - name: Limpiar cache de compilaciones anteriores
-        script: |
-          flutter clean
-          rm -rf android/.gradle
+        script: flutter clean
       - name: Obtener dependencias actualizadas
         script: flutter pub get
       - name: Compilar APK
