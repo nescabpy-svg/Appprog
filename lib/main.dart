@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -132,10 +133,13 @@ class _HomePageState extends State<HomePage> {
   String _fmt(double m){ final rounded=m.round(); final km=rounded~/1000; final rem=rounded%1000; return '$km+${rem.toString().padLeft(3,'0')}'; }
 
   Future<void> _importGpx() async {
-    final picked=await FilePicker.pickFiles(type: FileType.custom, allowedExtensions:['gpx'], withData:true);
-    if(picked==null || picked.files.single.bytes==null) return;
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['gpx']);
+    if (picked == null || picked.files.single.path == null) return;
     try {
-      final pts=GpxReaderLite.parse(picked.files.single.bytes!);
+      final file = File(picked.files.single.path!);
+      final bytes = await file.readAsBytes();
+      final pts = GpxReaderLite.parse(bytes);
+      
       if(!mounted)return;
       final data=await showDialog<_AxisFormData>(context:context,builder:(_)=>AxisDialog(defaultName:picked.files.single.name.replaceAll(RegExp(r'\.gpx$',caseSensitive:false),'')));
       if(data==null)return;
