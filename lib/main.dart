@@ -134,14 +134,14 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _importGpx() async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['gpx']);
-    if (picked == null || picked.files.single.path == null) return;
+    if (picked == null || picked.isEmpty || picked.first.path == null) return;
     try {
-      final file = File(picked.files.single.path!);
+      final file = File(picked.first.path!);
       final bytes = await file.readAsBytes();
       final pts = GpxReaderLite.parse(bytes);
       
       if(!mounted)return;
-      final data=await showDialog<_AxisFormData>(context:context,builder:(_)=>AxisDialog(defaultName:picked.files.single.name.replaceAll(RegExp(r'\.gpx$',caseSensitive:false),'')));
+      final data=await showDialog<_AxisFormData>(context:context,builder:(_)=>AxisDialog(defaultName:picked.first.name.replaceAll(RegExp(r'\.gpx$',caseSensitive:false),'')));
       if(data==null)return;
       axes.add(RoadAxis(id:DateTime.now().microsecondsSinceEpoch.toString(),name:data.name,startMeters:data.start,
         maxDistanceMeters:data.radius,reversed:data.reversed,enabled:true,points:pts));
