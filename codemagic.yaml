@@ -5,14 +5,22 @@ workflows:
     environment:
       flutter: stable
     scripts:
-      - name: Generar carpetas de Android e iOS
+      - name: 1. Generar carpetas de Android e iOS
         script: flutter create .
-      - name: Limpiar cache de compilaciones anteriores
+      - name: 2. Limpiar cache de compilaciones anteriores
         script: flutter clean
-      - name: Obtener dependencias actualizadas
+      - name: 3. Inyectar permisos de GPS en Android
+        script: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i '/<manifest/i\
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\
+            ' "$MANIFEST"
+          fi
+      - name: 4. Obtener dependencias actualizadas
         script: flutter pub get
-      - name: Compilar APK
+      - name: 5. Compilar APK
         script: flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/app-release.apk
-   
