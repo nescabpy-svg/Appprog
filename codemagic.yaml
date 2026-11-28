@@ -11,13 +11,7 @@ workflows:
         script: flutter clean
       - name: 3. Inyectar permisos de GPS en Android
         script: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            sed -i '/<manifest/i\
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\
-            ' "$MANIFEST"
-          fi
+          perl -pi -e 's/<application/<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <application/' android/app/src/main/AndroidManifest.xml
       - name: 4. Obtener dependencias actualizadas
         script: flutter pub get
       - name: 5. Compilar APK
