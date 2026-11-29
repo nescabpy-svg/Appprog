@@ -132,7 +132,69 @@ class _HomePageState extends State<HomePage> {
   Future<void> _save() async { final p=await SharedPreferences.getInstance(); await p.setString('axes', jsonEncode(axes.map((e)=>e.toJson()).toList())); }
   String _fmt(double m){ final rounded=m.round(); final km=rounded~/1000; final rem=rounded%1000; return '$km+${rem.toString().padLeft(3,'0')}'; }
 
+  Future<bool> _requestAxisCode() async {
+    final controller = TextEditingController();
+    String? error;
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Código de autorización'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Ingresá el código para cargar el eje GPX.'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: 'Código',
+                  errorText: error,
+                  counterText: '',
+                ),
+                onSubmitted: (_) {
+                  if (controller.text.trim() == '160429') {
+                    Navigator.pop(dialogContext, true);
+                  } else {
+                    setDialogState(() => error = 'Código incorrecto.');
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (controller.text.trim() == '160429') {
+                  Navigator.pop(dialogContext, true);
+                } else {
+                  setDialogState(() => error = 'Código incorrecto.');
+                }
+              },
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    controller.dispose();
+    return accepted ?? false;
+  }
+
   Future<void> _importGpx() async {
+    final authorized = await _requestAxisCode();
+    if (!authorized || !mounted) return;
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['gpx']);
     if (picked == null || picked.isEmpty || picked.first.path == null) return;
     try {
