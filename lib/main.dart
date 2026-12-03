@@ -59,47 +59,145 @@ class ProjectionResult {
 }
 
 class AxisMath {
-  static const double earthRadius = 6371008.8;
-  static double _rad(double d) => d * math.pi / 180;
-  static ({double x, double y}) _xy(AxisPoint p, double lat0, double lon0) {
-    final x = earthRadius * _rad(p.lon - lon0) * math.cos(_rad(lat0));
-    final y = earthRadius * _rad(p.lat - lat0);
+  // Proyeccion UTM WGS 84. La zona se determina automaticamente a partir
+  // del eje y se usa tanto para el GPX como para la posicion del telefono.
+  static const double _a = 6378137.0;
+  static const double _f = 1 / 298.257223563;
+  static const double _k0 = 0.9996;
+
+  static double _rad(double degrees) => degrees * math.pi / 180.0;
+
+  static int _utmZone(double longitude) {
+    final zone = ((longitude + 180.0) / 6.0).floor() + 1;
+    if (zone < 1) return 1;
+    if (zone > 60) return 60;
+    return zone;
+  }
+
+  static ({double x, double y}) _toUtm(AxisPoint p, int zone) {
+    final e2 = _f * (2.0 - _f);
+    final ep2 = e2 / (1.0 - e2);
+    final lat = _rad(p.lat);
+    final lon = _rad(p.lon);
+    final lon0 = _rad((zone - 1) * 6.0 - 180.0 + 3.0);
+
+    final sinLat = math.sin(lat);
+    final cosLat = math.cos(lat);
+    final tanLat = math.tan(lat);
+    final n = _a / math.sqrt(1.0 - e2 * sinLat * sinLat);
+    final t = tanLat * tanLat;
+    final c = ep2 * cosLat * cosLat;
+    final aa = cosLat * (lon - lon0);
+
+    final m = _a *
+        ((1.0 - e2 / 4.0 - 3.0 * e2 * e2 / 64.0 -
+                    5.0 * e2 * e2 * e2 / 256.0) *
+                lat -
+            (3.0 * e2 / 8.0 + 3.0 * e2 * e2 / 32.0 +
+                    45.0 * e2 * e2 * e2 / 1024.0) *
+                math.sin(2.0 * lat) +
+            (15.0 * e2 * e2 / 256.0 +
+                    45.0 * e2 * e2 * e2 / 1024.0) *
+                math.sin(4.0 * lat) -
+            (35.0 * e2 * e2 * e2 / 3072.0) * math.sin(6.0 * lat));
+
+    final x = 500000.0 +
+        _k0 *
+            n *
+            (aa +
+                (1.0 - t + c) * math.pow(aa, 3) / 6.0 +
+                (5.0 - 18.0 * t + t * t + 72.0 * c - 58.0 * ep2) *
+                    math.pow(aa, 5) /
+                    120.0);
+
+    var y = _k0 *
+        (m +
+            n *
+                tanLat *
+                (aa * aa / 2.0 +
+                    (5.0 - t + 9.0 * c + 4.0 * c * c) *
+                        math.pow(aa, 4) /
+                        24.0 +
+                    (61.0 - 58.0 * t + t * t + 600.0 * c - 330.0 * ep2) *
+                        math.pow(aa, 6) /
+                        720.0));
+
+    if (p.lat < 0.0) y += 10000000.0;
     return (x: x, y: y);
   }
-  static AxisPoint _ll(double x, double y, double lat0, double lon0) => AxisPoint(
-    lat0 + y / earthRadius * 180 / math.pi,
-    lon0 + x / (earthRadius * math.cos(_rad(lat0))) * 180 / math.pi);
+
   static double length(List<AxisPoint> pts) {
-    double s = 0;
-    for (var i=0;i<pts.length-1;i++) {
-      final b = _xy(pts[i+1], pts[i].lat, pts[i].lon);
-      s += math.sqrt(b.x*b.x+b.y*b.y);
+    if (pts.length < 2) return 0.0;
+    final meanLon =
+        pts.fold<double>(0.0, (sum, p) => sum + p.lon) / pts.length;
+    final zone = _utmZone(meanLon);
+    double total = 0.0;
+    var previous = _toUtm(pts.first, zone);
+    for (var i = 1; i < pts.length; i++) {
+      final current = _toUtm(pts[i], zone);
+      total += math.sqrt(math.pow(current.x - previous.x, 2) +
+          math.pow(current.y - previous.y, 2));
+      previous = current;
     }
-    return s;
+    return total;
   }
+
   static ProjectionResult? project(RoadAxis axis, AxisPoint gps) {
     if (!axis.enabled || axis.points.length < 2) return null;
-    double best = double.infinity, alongBest = 0, accumulated = 0;
+
+    final meanLon = axis.points.fold<double>(0.0, (sum, p) => sum + p.lon) /
+        axis.points.length;
+    final zone = _utmZone(meanLon);
+    final gpsUtm = _toUtm(gps, zone);
+
+    double best = double.infinity;
+    double alongBest = 0.0;
+    double accumulated = 0.0;
     AxisPoint? snapped;
-    for (var i=0;i<axis.points.length-1;i++) {
+
+    var aUtm = _toUtm(axis.points.first, zone);
+    for (var i = 0; i < axis.points.length - 1; i++) {
       final a = axis.points[i];
-      final b = axis.points[i+1];
-      final bv = _xy(b, a.lat, a.lon);
-      final pv = _xy(gps, a.lat, a.lon);
-      final len2 = bv.x*bv.x + bv.y*bv.y;
-      if (len2 == 0) continue;
-      final t = ((pv.x*bv.x + pv.y*bv.y)/len2).clamp(0.0, 1.0);
-      final qx = bv.x*t, qy = bv.y*t;
-      final dx = pv.x-qx, dy = pv.y-qy;
-      final d = math.sqrt(dx*dx+dy*dy);
-      final seg = math.sqrt(len2);
-      if (d < best) { best=d; alongBest=accumulated+seg*t; snapped=_ll(qx,qy,a.lat,a.lon); }
-      accumulated += seg;
+      final b = axis.points[i + 1];
+      final bUtm = _toUtm(b, zone);
+
+      final vx = bUtm.x - aUtm.x;
+      final vy = bUtm.y - aUtm.y;
+      final px = gpsUtm.x - aUtm.x;
+      final py = gpsUtm.y - aUtm.y;
+      final len2 = vx * vx + vy * vy;
+
+      if (len2 > 0.0) {
+        final t = ((px * vx + py * vy) / len2).clamp(0.0, 1.0);
+        final qx = aUtm.x + vx * t;
+        final qy = aUtm.y + vy * t;
+        final distance = math.sqrt(
+          math.pow(gpsUtm.x - qx, 2) + math.pow(gpsUtm.y - qy, 2),
+        );
+        final segmentLength = math.sqrt(len2);
+
+        if (distance < best) {
+          best = distance;
+          alongBest = accumulated + segmentLength * t;
+          snapped = AxisPoint(
+            a.lat + (b.lat - a.lat) * t,
+            a.lon + (b.lon - a.lon) * t,
+          );
+        }
+        accumulated += segmentLength;
+      }
+      aUtm = bUtm;
     }
+
     if (snapped == null) return null;
-    final total = accumulated;
-    final distanceFromOrigin = axis.reversed ? total-alongBest : alongBest;
-    return ProjectionResult(axis, axis.startMeters+distanceFromOrigin, best, snapped);
+    final distanceFromOrigin =
+        axis.reversed ? accumulated - alongBest : alongBest;
+    return ProjectionResult(
+      axis,
+      axis.startMeters + distanceFromOrigin,
+      best,
+      snapped,
+    );
   }
 }
 
